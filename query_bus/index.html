@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#122329">
+  <meta name="description" content="基于高德开放平台的厦门公交路线和站点查询。">
+  <title>简易实时公交 · 路线查询</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#top" aria-label="返回首页">
+      <span class="brand-mark" aria-hidden="true">QB</span>
+      <span class="brand-copy">
+        <strong>实时公交</strong>
+        <small>ROUTE / LIVE</small>
+      </span>
+    </a>
+
+    <div class="topbar-tools">
+      <label class="city-control" for="city-select">
+        <span>城市</span>
+        <select id="city-select" aria-label="选择城市">
+          <option value="xiamen">厦门市</option>
+          <option value="unavailable" disabled>更多城市 · 暂未开放</option>
+        </select>
+      </label>
+      <button class="icon-button" id="refresh-button" type="button" title="刷新当前数据" aria-label="刷新当前数据">
+        <span aria-hidden="true">↻</span>
+      </button>
+    </div>
+  </header>
+
+  <main id="top" class="app-shell">
+    <section class="hero-panel" aria-labelledby="page-title">
+      <div class="hero-copy">
+        <p class="eyebrow">XIAMEN / BUS NETWORK</p>
+        <h1 id="page-title">现在去哪里？</h1>
+        <p class="hero-lede">从出发地到上车站，再到下一辆公交。只显示这次出行需要的信息。</p>
+      </div>
+
+      <form id="search-form" class="search-form" novalidate>
+        <div class="location-fields">
+          <div class="location-field" data-field="origin">
+            <span class="field-index" aria-hidden="true">01</span>
+            <div class="field-content">
+              <label for="origin-input">出发地</label>
+              <input id="origin-input" name="origin" type="text" placeholder="输入地点或公交站" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="origin-suggestions" aria-expanded="false">
+              <div id="origin-suggestions" class="suggestion-list" role="listbox" aria-label="出发地候选"></div>
+            </div>
+            <button class="field-action" type="button" data-location-action="origin" aria-label="使用当前位置作为出发地" title="使用当前位置">⌖</button>
+          </div>
+
+          <button class="swap-button" id="swap-button" type="button" title="交换出发地和目的地" aria-label="交换出发地和目的地">⇅</button>
+
+          <div class="location-field" data-field="destination">
+            <span class="field-index" aria-hidden="true">02</span>
+            <div class="field-content">
+              <label for="destination-input">目的地</label>
+              <input id="destination-input" name="destination" type="text" placeholder="输入地点或公交站" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="destination-suggestions" aria-expanded="false">
+              <div id="destination-suggestions" class="suggestion-list" role="listbox" aria-label="目的地候选"></div>
+            </div>
+          </div>
+        </div>
+
+        <button class="primary-button" id="search-button" type="submit">
+          <span>查询公交</span>
+          <span aria-hidden="true">↗</span>
+        </button>
+      </form>
+
+      <div id="global-status" class="status-banner" role="status" aria-live="polite" hidden></div>
+      <div class="source-strip" aria-label="数据源状态">
+        <span class="source-label">数据源</span>
+        <span class="source-chip" id="geocoder-source"><i></i>地点搜索 · 高德</span>
+        <span class="source-chip" id="planner-source"><i></i>方案规划 · 高德</span>
+        <span class="source-chip source-chip-muted" id="realtime-source"><i></i>车辆实时 · 高德暂不提供车辆级接口</span>
+      </div>
+    </section>
+
+    <div class="content-grid">
+      <section class="panel plan-panel" id="plan-panel" aria-labelledby="plan-title">
+        <div class="panel-heading">
+          <div>
+            <p class="section-kicker">STEP 01 / PLAN</p>
+            <h2 id="plan-title">公交方案</h2>
+          </div>
+          <span class="panel-meta" id="plan-meta">等待查询</span>
+        </div>
+        <div id="plan-list" class="plan-list">
+          <div class="empty-state empty-state-large">
+            <span class="empty-number">01</span>
+            <h3>输入起点和目的地</h3>
+            <p>规划结果会显示预计耗时、步行、换乘和上车站。</p>
+          </div>
+        </div>
+      </section>
+
+      <aside class="side-column">
+        <section class="panel independent-panel" id="independent-panel" aria-labelledby="independent-title">
+          <div class="panel-heading panel-heading-tight">
+            <div>
+              <p class="section-kicker">DIRECT ACCESS</p>
+              <h2 id="independent-title">独立查询</h2>
+            </div>
+            <span class="panel-meta">无需先查方案</span>
+          </div>
+
+          <form id="stop-search-form" class="independent-form" novalidate>
+            <label class="independent-field" for="stop-search-input">
+              <span>公交站点</span>
+              <div class="independent-input-wrap">
+                <input id="stop-search-input" name="stop" type="search" placeholder="输入站点或地点名称" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="stop-search-suggestions" aria-expanded="false">
+                <div id="stop-search-suggestions" class="suggestion-list" role="listbox" aria-label="公交站点候选"></div>
+              </div>
+            </label>
+            <button class="compact-button" id="stop-search-button" type="submit">查站点</button>
+          </form>
+
+          <form id="line-search-form" class="independent-form" novalidate>
+            <label class="independent-field" for="line-search-input">
+              <span>公交线路</span>
+              <input id="line-search-input" name="line" type="search" placeholder="如 1 路 / 快 1" autocomplete="off" spellcheck="false">
+            </label>
+            <label class="independent-field independent-direction-field" for="line-direction-input">
+              <span>方向（可选）</span>
+              <input id="line-direction-input" name="direction" type="text" placeholder="如 火车站" autocomplete="off" spellcheck="false">
+            </label>
+            <button class="compact-button" id="line-search-button" type="submit">查车辆</button>
+          </form>
+
+          <p class="independent-note">站点、线路和方案读取高德开放平台数据；高德 Web 服务不提供车辆级实时位置，因此不会生成模拟车辆。</p>
+        </section>
+
+        <section class="panel stop-panel" id="stop-panel" aria-labelledby="stop-title">
+          <div class="panel-heading panel-heading-tight">
+            <div>
+              <p class="section-kicker">STEP 02 / STOP</p>
+              <h2 id="stop-title">站点到站</h2>
+            </div>
+            <button class="text-button" id="refresh-stop-button" type="button" disabled>刷新</button>
+          </div>
+
+          <div id="stop-context" class="stop-context is-empty">
+            <span class="stop-pin" aria-hidden="true">●</span>
+            <div>
+              <strong id="stop-name">选择一个方案</strong>
+              <p id="stop-subtitle">可从方案进入，也可使用上方独立站点查询</p>
+            </div>
+          </div>
+
+          <div class="stop-tools">
+            <label class="compact-field" for="direction-filter">
+              <span>方向</span>
+              <select id="direction-filter" disabled>
+                <option value="all">全部方向</option>
+              </select>
+            </label>
+            <label class="compact-search" for="line-filter">
+              <span class="sr-only">筛选线路</span>
+              <input id="line-filter" type="search" placeholder="筛选线路" disabled>
+            </label>
+          </div>
+
+          <div id="stop-status" class="inline-status" role="status" aria-live="polite">尚未选择上车站</div>
+          <div id="arrival-list" class="arrival-list">
+            <div class="empty-state">
+              <h3>等待站点</h3>
+              <p>选择方案或使用独立站点查询后，读取附近的真实线路基础数据。</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel vehicle-panel" id="vehicle-panel" aria-labelledby="vehicle-title" hidden>
+          <div class="panel-heading panel-heading-tight">
+            <div>
+              <p class="section-kicker">STEP 03 / VEHICLES</p>
+              <h2 id="vehicle-title">线路车辆</h2>
+            </div>
+            <button class="text-button" id="refresh-vehicle-button" type="button">刷新</button>
+          </div>
+
+          <div class="route-heading">
+            <div>
+              <strong id="selected-line-name">未选择线路</strong>
+              <span id="selected-line-direction">—</span>
+            </div>
+            <span class="freshness-badge" id="vehicle-freshness">未加载</span>
+          </div>
+
+          <div id="vehicle-map" class="vehicle-map" aria-label="线路及公交车辆地图"></div>
+          <div id="map-note" class="map-note">地图只显示真实接口返回的线路和车辆数据。</div>
+
+          <div class="vehicle-list-heading">
+            <span>车辆</span>
+            <span id="vehicle-count">0 辆</span>
+          </div>
+          <div id="vehicle-list" class="vehicle-list">
+            <div class="empty-state">
+              <h3>等待线路</h3>
+              <p>可从站点线路进入，也可使用上方独立线路查询。</p>
+            </div>
+          </div>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div>
+      <strong>实时公交查询</strong>
+      <span>厦门市 · 高德开放平台</span>
+    </div>
+    <p>地点、公交方案、站点和线路轨迹来自高德开放平台；高德 Web 服务不包含车辆级实时位置。</p>
+    <a href="https://lbs.amap.com/api/webservice/summary" target="_blank" rel="noreferrer">高德开放平台</a>
+  </footer>
+
+  <script src="./config.js"></script>
+  <script src="./app.js" defer></script>
+</body>
+</html>
+
