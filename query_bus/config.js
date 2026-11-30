@@ -8,6 +8,8 @@ window.BUS_DATA_CONFIG = {
     enabled: true,
     key: '6feb4c0dd6437b129beadac5319dca1a',
     city: '厦门市',
+    // 公交站点/线路接口使用不带“市”的城市名称，否则会返回 INVALID_PARAMS。
+    busCity: '厦门',
     // 如果高德控制台启用了 Web 服务安全密钥，在这里填写 jscode。
     securityCode: ''
   }

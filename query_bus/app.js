@@ -54,6 +54,7 @@
           key: '',
           securityCode: '',
           city: '厦门市',
+          busCity: '厦门',
           coordinateSystem: 'gcj02',
           url: 'https://restapi.amap.com/v3/geocode/geo',
           placeSearchUrl: 'https://restapi.amap.com/v3/place/text',
@@ -412,10 +413,9 @@
     if (!provider.stopSearchUrl) return [];
     const url = buildProviderUrl('amap', provider.stopSearchUrl, {
       keywords: query,
-      city: provider.city || CONFIG.city.name,
+      city: provider.busCity || provider.city || CONFIG.city.name,
       offset: options.limit || CONFIG.geocoder.limit,
-      page: '1',
-      extensions: 'all'
+      page: '1'
     });
     const payload = await requestJson(url, CONFIG.geocoder.timeoutMs, '高德公交站点搜索');
     assertProviderResponse('amap', payload, '高德公交站点搜索');
@@ -436,7 +436,7 @@
     if (!provider.lineSearchUrl) return [];
     const url = buildProviderUrl('amap', provider.lineSearchUrl, {
       keywords: query,
-      city: provider.city || CONFIG.city.name,
+      city: provider.busCity || provider.city || CONFIG.city.name,
       extensions: 'all'
     });
     const payload = await requestJson(url, CONFIG.geocoder.timeoutMs, '高德公交线路搜索');
@@ -1161,10 +1161,9 @@
     const provider = CONFIG.geocoder.providers.amap;
     const url = buildProviderUrl('amap', provider.stopSearchUrl, {
       keywords: stop.name,
-      city: provider.city || CONFIG.city.name,
+      city: provider.busCity || provider.city || CONFIG.city.name,
       offset: provider.stopOffset || 20,
-      page: '1',
-      extensions: 'all'
+      page: '1'
     });
     const payload = await requestJson(url, CONFIG.geocoder.timeoutMs, '高德站点查询');
     assertProviderResponse('amap', payload, '高德站点查询');
@@ -1392,7 +1391,7 @@
     if (!provider.lineSearchUrl || !line?.ref) return null;
     const url = buildProviderUrl('amap', provider.lineSearchUrl, {
       keywords: line.ref,
-      city: provider.city || CONFIG.city.name,
+      city: provider.busCity || provider.city || CONFIG.city.name,
       extensions: 'all'
     });
     const payload = await requestJson(url, CONFIG.geocoder.timeoutMs, '高德线路详情');
