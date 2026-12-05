@@ -63,6 +63,21 @@ button, textarea, input {
     font-size: 14px;
 }
 
+.autosave-status {
+    display: inline-block;
+    margin-top: 8px;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.autosave-status[data-state="saved"] {
+    color: var(--success);
+}
+
+.autosave-status[data-state="error"] {
+    color: var(--danger);
+}
+
 .tool-panel {
     background: rgba(255,255,255,0.7);
     backdrop-filter: blur(8px);

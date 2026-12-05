@@ -11,7 +11,11 @@ const ignoreCaseEl = document.getElementById('ignoreCase');
 const lineModeEl = document.getElementById('lineMode');
 const summaryBoxEl = document.getElementById('summaryBox');
 const diffOutputEl = document.getElementById('diffOutput');
+const autosaveStatusEl = document.getElementById('autosaveStatus');
 const dropZones = document.querySelectorAll('.dropzone');
+
+const draftStorageKey = 'text-diff-draft-v1';
+let autosaveTimer = null;
 
 const sampleLeft = `项目计划：
 - 完成登录模块
@@ -26,6 +30,50 @@ const sampleRight = `项目计划：
 - 增加接口监控
 - 补充测试用例
 - 完成用户反馈回收`;
+
+function setAutosaveStatus(message, state = '') {
+    if (!autosaveStatusEl) return;
+    autosaveStatusEl.textContent = message;
+    autosaveStatusEl.dataset.state = state;
+}
+
+function saveDraft() {
+    try {
+        localStorage.setItem(draftStorageKey, JSON.stringify({
+            leftText: leftTextEl.value,
+            rightText: rightTextEl.value,
+        }));
+        setAutosaveStatus('已保存到此浏览器', 'saved');
+    } catch (error) {
+        setAutosaveStatus('本地保存失败，请检查浏览器存储设置', 'error');
+    }
+}
+
+function scheduleAutosave() {
+    setAutosaveStatus('正在保存…', 'saving');
+    clearTimeout(autosaveTimer);
+    autosaveTimer = setTimeout(saveDraft, 300);
+}
+
+function restoreDraft() {
+    try {
+        const savedDraft = localStorage.getItem(draftStorageKey);
+        if (savedDraft === null) return false;
+
+        const draft = JSON.parse(savedDraft);
+        if (typeof draft.leftText !== 'string' || typeof draft.rightText !== 'string') {
+            return false;
+        }
+
+        leftTextEl.value = draft.leftText;
+        rightTextEl.value = draft.rightText;
+        setAutosaveStatus('已恢复本地保存内容', 'saved');
+        return true;
+    } catch (error) {
+        setAutosaveStatus('无法读取本地保存内容', 'error');
+        return false;
+    }
+}
 
 function normalizeText(text, options) {
     let value = text ?? '';
@@ -158,7 +206,7 @@ function compareText() {
     const rightText = rightTextEl.value;
 
     if (!leftText && !rightText) {
-        summaryBoxEl.textContent = '请输入两段文本后再进行比较。';
+        summaryBoxEl.textContent = '请输入两段文本后再��行比较。';
         diffOutputEl.innerHTML = '<div class="diff-empty">暂无内容</div>';
         return;
     }
@@ -193,12 +241,14 @@ function compareText() {
 function loadSample() {
     leftTextEl.value = sampleLeft;
     rightTextEl.value = sampleRight;
+    scheduleAutosave();
     compareText();
 }
 
 function clearText() {
     leftTextEl.value = '';
     rightTextEl.value = '';
+    saveDraft();
     summaryBoxEl.textContent = '已清空输入内容。';
     diffOutputEl.innerHTML = '<div class="diff-empty">暂无内容</div>';
 }
@@ -207,6 +257,7 @@ function swapText() {
     const temp = leftTextEl.value;
     leftTextEl.value = rightTextEl.value;
     rightTextEl.value = temp;
+    saveDraft();
     compareText();
 }
 
@@ -267,6 +318,7 @@ function bindDropZone(zone) {
             } else {
                 rightTextEl.value = text;
             }
+            saveDraft();
             compareText();
         } catch (error) {
             alert('文件读取失败，请重试。');
@@ -299,13 +351,24 @@ sampleBtn.addEventListener('click', loadSample);
 copyBtn.addEventListener('click', copyResult);
 exportBtn.addEventListener('click', exportMergedResult);
 
-leftTextEl.addEventListener('input', compareText);
-rightTextEl.addEventListener('input', compareText);
+leftTextEl.addEventListener('input', () => {
+    scheduleAutosave();
+    compareText();
+});
+rightTextEl.addEventListener('input', () => {
+    scheduleAutosave();
+    compareText();
+});
 ignoreWhitespaceEl.addEventListener('change', compareText);
 ignoreCaseEl.addEventListener('change', compareText);
 lineModeEl.addEventListener('change', compareText);
 
 dropZones.forEach(bindDropZone);
+
+window.addEventListener('beforeunload', () => {
+    clearTimeout(autosaveTimer);
+    saveDraft();
+});
 
 window.addEventListener('keydown', (event) => {
     if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
@@ -314,4 +377,8 @@ window.addEventListener('keydown', (event) => {
     }
 });
 
-loadSample();
+if (!restoreDraft()) {
+    loadSample();
+} else {
+    compareText();
+}
